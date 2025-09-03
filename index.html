@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ControlNet & IP-Adapter - AI 이미지 생성의 정밀 제어 기술</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --primary: #8b5cf6;
+            --primary-dark: #7c3aed;
+            --secondary: #ec4899;
+            --accent: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1f2937;
+            --light: #f3f4f6;
+            --bg-gradient: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            --control-gradient: linear-gradient(135deg, #8b5cf6 0%, #ec4899 100%);
+            --adapter-gradient: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+        }
+        
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(to bottom, #0f0f1e, #1a1a2e);
+            color: #e5e7eb;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+        
+        /* Animated Background */
+        .bg-particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            z-index: -1;
+        }
+        
+        .particle {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: rgba(139, 92, 246, 0.5);
+            border-radius: 50%;
+            animation: float 20s infinite linear;
+        }
+        
+        @keyframes float {
+            from {
+                transform: translateY(100vh) translateX(0);
+                opacity: 0;
+            }
+            10% {
+                opacity: 1;
+            }
+            90% {
+                opacity: 1;
+            }
+            to {
+                transform: translateY(-100vh) translateX(100px);
+                opacity: 0;
+            }
+        }
+        
+        /* Header */
+        .header {
+            background: rgba(15, 15, 30, 0.95);
+            backdrop-filter: blur(10px);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.3);
+        }
+        
+        .nav {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            background: var(--control-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+        
+        .nav-links a {
+            color: #9ca3af;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        
+        .nav-links a:hover {
+            color: var(--primary);
+        }
+        
+        /* Hero Section */
+        .hero {
+            padding: 5rem 2rem;
+            text-align: center;
+            background: radial-gradient(ellipse at center top, rgba(139, 92, 246, 0.2) 0%, transparent 50%);
+        }
+        
+        .hero h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            background: var(--bg-gradient);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: glow 2s ease-in-out infinite alternate;
+        }
+        
+        @keyframes glow {
+            from { filter: drop-shadow(0 0 20px rgba(139, 92, 246, 0.5)); }
+            to { filter: drop-shadow(0 0 30px rgba(139, 92, 246, 0.8)); }
+        }
+        
+        .hero-subtitle {
+            font-size: 1.25rem;
+            color: #9ca3af;
+            max-width: 800px;
+            margin: 0 auto 3rem;
+        }
+        
+        /* Container */
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        /* Cards */
+        .card {
+            background: rgba(31, 41, 55, 0.6);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: 16px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            transition: all 0.3s;
+        }
+        
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 40px rgba(139, 92, 246, 0.3);
+            border-color: var(--primary);
+        }
+        
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+        
+        .card-icon {
+            width: 48px;
+            height: 48px;
+            background: var(--control-gradient);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        
+        /* Split Layout */
+        .split-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            margin: 4rem 0;
+        }
+        
+        .split-card {
+            background: rgba(31, 41, 55, 0.8);
+            border-radius: 20px;
+            padding: 2.5rem;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .split-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: var(--control-gradient);
+        }
+        
+        .split-card.adapter::before {
+            background: var(--adapter-gradient);
+        }
+        
+        /* Interactive Demo */
+        .demo-container {
+            background: rgba(31, 41, 55, 0.9);
+            border: 2px solid var(--primary);
+            border-radius: 20px;
+            padding: 2rem;
+            margin: 3rem 0;
+        }
+        
+        .demo-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        
+        .control-label {
+            font-size: 0.9rem;
+            color: #9ca3af;
+            font-weight: 600;
+        }
+        
+        .control-input {
+            background: rgba(15, 15, 30, 0.6);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            color: white;
+            padding: 0.75rem;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        
+        .control-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+        }
+        
+        .demo-btn {
+            background: var(--control-gradient);
+            color: white;
+            border: none;
+            padding: 1rem 2rem;
+            border-radius: 10px;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .demo-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(139, 92, 246, 0.4);
+        }
+        
+        /* Canvas Areas */
+        .canvas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin: 2rem 0;
+        }
+        
+        .canvas-container {
+            background: rgba(15, 15, 30, 0.8);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            padding: 1rem;
+            text-align: center;
+        }
+        
+        .canvas-label {
+            font-size: 0.9rem;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+            font-weight: 600;
+        }
+        
+        canvas {
+            width: 100%;
+            height: 200px;
+            background: #0a0a0a;
+            border-radius: 8px;
+        }
+        
+        /* Code Blocks */
+        .code-block {
+            background: #0d0d1a;
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 2rem 0;
+        }
+        
+        .code-header {
+            background: rgba(139, 92, 246, 0.1);
+            padding: 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.3);
+        }
+        
+        .code-lang {
+            color: var(--primary);
+            font-weight: 600;
+        }
+        
+        .copy-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: all 0.3s;
+        }
+        
+        .copy-btn:hover {
+            background: var(--primary-dark);
+        }
+        
+        pre {
+            padding: 1.5rem;
+            overflow-x: auto;
+            color: #e5e7eb;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+        
+        .keyword { color: #c084fc; }
+        .function { color: #60a5fa; }
+        .string { color: #86efac; }
+        .comment { color: #6b7280; font-style: italic; }
+        .number { color: #fbbf24; }
+        
+        /* Feature Grid */
+        .feature-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin: 3rem 0;
+        }
+        
+        .feature-card {
+            background: rgba(31, 41, 55, 0.6);
+            border: 1px solid rgba(139, 92, 246, 0.2);
+            border-radius: 16px;
+            padding: 2rem;
+            text-align: center;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .feature-card::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(139, 92, 246, 0.1) 0%, transparent 70%);
+            animation: rotate 10s linear infinite;
+        }
+        
+        @keyframes rotate {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        
+        .feature-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 20px 40px rgba(139, 92, 246, 0.3);
+        }
+        
+        .feature-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+        
+        .feature-title {
+            font-size: 1.25rem;
+            color: var(--primary);
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Process Flow */
+        .process-flow {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin: 3rem 0;
+            position: relative;
+        }
+        
+        .process-step {
+            background: rgba(31, 41, 55, 0.8);
+            border: 2px solid var(--primary);
+            border-radius: 16px;
+            padding: 1.5rem;
+            text-align: center;
+            position: relative;
+            z-index: 2;
+            min-width: 150px;
+        }
+        
+        .process-step.active {
+            background: rgba(139, 92, 246, 0.2);
+            box-shadow: 0 0 30px rgba(139, 92, 246, 0.5);
+        }
+        
+        .process-arrow {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--primary), transparent);
+            z-index: 1;
+        }
+        
+        /* Tabs */
+        .tabs {
+            margin: 2rem 0;
+        }
+        
+        .tab-buttons {
+            display: flex;
+            gap: 0.5rem;
+            border-bottom: 2px solid rgba(139, 92, 246, 0.3);
+            margin-bottom: 2rem;
+        }
+        
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: #9ca3af;
+            padding: 1rem 2rem;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: all 0.3s;
+            position: relative;
+        }
+        
+        .tab-btn.active {
+            color: var(--primary);
+        }
+        
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--control-gradient);
+        }
+        
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.5s;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        /* Comparison Table */
+        .comparison-table {
+            width: 100%;
+            background: rgba(31, 41, 55, 0.6);
+            border-radius: 12px;
+            overflow: hidden;
+            margin: 2rem 0;
+        }
+        
+        .comparison-table th {
+            background: rgba(139, 92, 246, 0.2);
+            padding: 1rem;
+            text-align: left;
+            font-weight: 600;
+        }
+        
+        .comparison-table td {
+            padding: 1rem;
+            border-bottom: 1px solid rgba(139, 92, 246, 0.1);
+        }
+        
+        .comparison-table tr:hover {
+            background: rgba(139, 92, 246, 0.05);
+        }
+        
+        /* Alert Boxes */
+        .alert {
+            padding: 1.5rem;
+            border-radius: 12px;
+            margin: 2rem 0;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+        
+        .alert-info {
+            background: rgba(6, 182, 212, 0.1);
+            border: 1px solid rgba(6, 182, 212, 0.3);
+        }
+        
+        .alert-success {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+        }
+        
+        /* Responsive */
+        @media (max-width: 768px) {
+            .hero h1 { font-size: 2rem; }
+            .split-section { grid-template-columns: 1fr; }
+            .nav-links { display: none; }
+            .process-flow { flex-direction: column; gap: 2rem; }
+            .process-arrow { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-particles" id="particles"></div>
+    
+    <!-- Header -->
+    <header class="header">
+        <nav class="nav">
+            <div class="logo">🎨 ControlNet & IP-Adapter</div>
+            <ul class="nav-links">
+                <li><a href="#overview">개요</a></li>
+                <li><a href="#controlnet">ControlNet</a></li>
+                <li><a href="#ipadapter">IP-Adapter</a></li>
+                <li><a href="#demo">데모</a></li>
+                <li><a href="#comparison">비교</a></li>
+            </ul>
+        </nav>
+    </header>
+    
+    <!-- Hero Section -->
+    <section class="hero">
+        <div class="container">
+            <h1>ControlNet & IP-Adapter</h1>
+            <p class="hero-subtitle">
+                Stable Diffusion의 정밀 제어를 위한 혁신적인 기술<br>
+                구조적 제어와 스타일 전이의 완벽한 조화
+            </p>
+            
+            <div class="feature-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">🎯</div>
+                    <div class="feature-title">정밀 제어</div>
+                    <p>포즈, 엣지, 깊이 등 다양한 조건으로 이미지 생성 제어</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🎨</div>
+                    <div class="feature-title">스타일 전이</div>
+                    <p>참조 이미지의 스타일을 유지하며 새로운 콘텐츠 생성</p>
+                </div>
+                <div class="feature-card">
+                    <div class="feature-icon">🔄</div>
+                    <div class="feature-title">결합 가능</div>
+                    <p>ControlNet과 IP-Adapter를 동시에 사용하여 최대 제어</p>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Overview Section -->
+    <section id="overview" class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem; font-size: 2.5rem;">
+            기술 개요
+        </h2>
+        
+        <div class="split-section">
+            <div class="split-card">
+                <h3 style="color: var(--primary); margin-bottom: 1rem;">🎯 ControlNet</h3>
+                <p style="margin-bottom: 1.5rem;">
+                    ControlNet은 Stable Diffusion에 <strong>구조적 조건</strong>을 추가하여 
+                    생성 과정을 정밀하게 제어합니다.
+                </p>
+                <ul style="list-style: none; line-height: 2;">
+                    <li>✅ Canny Edge: 윤곽선 유지</li>
+                    <li>✅ OpenPose: 포즈 제어</li>
+                    <li>✅ Depth Map: 깊이 정보 활용</li>
+                    <li>✅ Normal Map: 표면 방향 제어</li>
+                    <li>✅ Scribble: 스케치 기반 생성</li>
+                </ul>
+            </div>
+            
+            <div class="split-card adapter">
+                <h3 style="color: var(--accent); margin-bottom: 1rem;">🎨 IP-Adapter</h3>
+                <p style="margin-bottom: 1.5rem;">
+                    IP-Adapter는 <strong>이미지를 프롬프트</strong>로 사용하여 
+                    참조 이미지의 스타일과 내용을 전달합니다.
+                </p>
+                <ul style="list-style: none; line-height: 2;">
+                    <li>✅ 스타일 전이</li>
+                    <li>✅ 얼굴 특징 보존</li>
+                    <li>✅ 색상 팔레트 유지</li>
+                    <li>✅ 텍스처 복제</li>
+                    <li>✅ 구도 참조</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+    
+    <!-- ControlNet Section -->
+    <section id="controlnet" class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem; font-size: 2.5rem;">
+            ControlNet 상세 분석
+        </h2>
+        
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">🏗️</div>
+                <h3>아키텍처 구조</h3>
+            </div>
+            
+            <div class="alert alert-info">
+                <span style="font-size: 1.5rem;">💡</span>
+                <div>
+                    <strong>핵심 원리:</strong> ControlNet은 기존 Stable Diffusion U-Net의 인코더를 복제하고, 
+                    Zero Convolution으로 연결하여 학습 초기에는 영향을 주지 않다가 점진적으로 제어력을 획득합니다.
+                </div>
+            </div>
+            
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python - ControlNet Architecture</span>
+                    <button class="copy-btn" onclick="copyCode(this)">📋 복사</button>
+                </div>
+                <pre><span class="keyword">class</span> <span class="function">ControlNet</span>(nn.Module):
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config):
+        <span class="comment"># U-Net 인코더 구조 복제</span>
+        self.control_blocks = []
+        
+        <span class="keyword">for</span> level <span class="keyword">in</span> unet_levels:
+            block = ControlNetBlock(
+                in_channels=level.channels,
+                attention=level.has_attention
+            )
+            self.control_blocks.append(block)
+        
+        <span class="comment"># Zero Convolution으로 초기화</span>
+        <span class="comment"># 학습 시작 시 출력이 0이 되도록</span>
+        self.zero_convs = [
+            ZeroConvolution(ch) <span class="keyword">for</span> ch <span class="keyword">in</span> channels
+        ]
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, control_image):
+        <span class="comment"># 제어 이미지에서 조건 추출</span>
+        control = self.extract_control(control_image)
+        
+        <span class="comment"># 각 레벨에서 제어 신호 생성</span>
+        control_outputs = []
+        <span class="keyword">for</span> block, zero_conv <span class="keyword">in</span> zip(self.control_blocks, self.zero_convs):
+            control = block(control)
+            <span class="comment"># Zero conv로 점진적 학습</span>
+            output = zero_conv(control)
+            control_outputs.append(output)
+        
+        <span class="keyword">return</span> control_outputs</pre>
+            </div>
+        </div>
+        
+        <!-- Control Types Demo -->
+        <div class="demo-container">
+            <h3 style="text-align: center; margin-bottom: 2rem;">제어 타입별 전처리 시연</h3>
+            
+            <div class="demo-controls">
+                <div class="control-group">
+                    <label class="control-label">제어 타입 선택</label>
+                    <select class="control-input" id="controlType">
+                        <option value="canny">Canny Edge</option>
+                        <option value="pose">OpenPose</option>
+                        <option value="depth">Depth Map</option>
+                        <option value="normal">Normal Map</option>
+                        <option value="scribble">Scribble</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">임계값 (Canny용)</label>
+                    <input type="range" class="control-input" id="threshold" min="50" max="200" value="100">
+                    <span id="thresholdValue">100</span>
+                </div>
+            </div>
+            
+            <button class="demo-btn" onclick="processControl()">제어 신호 추출</button>
+            
+            <div class="canvas-grid">
+                <div class="canvas-container">
+                    <div class="canvas-label">원본 이미지</div>
+                    <canvas id="originalCanvas"></canvas>
+                </div>
+                <div class="canvas-container">
+                    <div class="canvas-label">제어 신호</div>
+                    <canvas id="controlCanvas"></canvas>
+                </div>
+                <div class="canvas-container">
+                    <div class="canvas-label">생성 결과 (시뮬레이션)</div>
+                    <canvas id="resultCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Process Flow -->
+        <h3 style="margin-top: 3rem;">ControlNet 처리 과정</h3>
+        <div class="process-flow">
+            <div class="process-arrow"></div>
+            <div class="process-step" id="step1">
+                <div style="font-size: 2rem;">📸</div>
+                <div>입력 이미지</div>
+            </div>
+            <div class="process-step" id="step2">
+                <div style="font-size: 2rem;">🔍</div>
+                <div>제어 추출</div>
+            </div>
+            <div class="process-step" id="step3">
+                <div style="font-size: 2rem;">🔀</div>
+                <div>인코더 처리</div>
+            </div>
+            <div class="process-step" id="step4">
+                <div style="font-size: 2rem;">➕</div>
+                <div>U-Net 주입</div>
+            </div>
+            <div class="process-step" id="step5">
+                <div style="font-size: 2rem;">🎨</div>
+                <div>이미지 생성</div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- IP-Adapter Section -->
+    <section id="ipadapter" class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem; font-size: 2.5rem;">
+            IP-Adapter 상세 분석
+        </h2>
+        
+        <div class="card">
+            <div class="card-header">
+                <div class="card-icon">🧠</div>
+                <h3>작동 원리</h3>
+            </div>
+            
+            <div class="alert alert-success">
+                <span style="font-size: 1.5rem;">✨</span>
+                <div>
+                    <strong>핵심 혁신:</strong> IP-Adapter는 CLIP 이미지 인코더를 사용하여 
+                    이미지를 임베딩으로 변환하고, 이를 Cross-Attention의 Key, Value로 사용하여 
+                    텍스트 프롬프트와 동등한 수준의 제어를 제공합니다.
+                </div>
+            </div>
+            
+            <div class="tabs">
+                <div class="tab-buttons">
+                    <button class="tab-btn active" onclick="showTab('encoding', this)">이미지 인코딩</button>
+                    <button class="tab-btn" onclick="showTab('projection', this)">프로젝션</button>
+                    <button class="tab-btn" onclick="showTab('attention', this)">어텐션 처리</button>
+                </div>
+                
+                <div id="encoding" class="tab-content active">
+                    <div class="code-block">
+                        <div class="code-header">
+                            <span class="code-lang">Image Encoding Process</span>
+                        </div>
+                        <pre><span class="keyword">class</span> <span class="function">ImageEncoder</span>:
+    <span class="keyword">def</span> <span class="function">encode</span>(self, image):
+        <span class="comment"># CLIP Vision Transformer 사용</span>
+        <span class="comment"># 이미지를 패치로 분할</span>
+        patches = self.patch_embed(image)  <span class="comment"># 14x14 패치</span>
+        
+        <span class="comment"># Vision Transformer 처리</span>
+        features = self.transformer(patches)
+        
+        <span class="comment"># CLS 토큰을 이미지 표현으로 사용</span>
+        image_embedding = features[<span class="number">0</span>]  <span class="comment"># [1, 768]</span>
+        
+        <span class="keyword">return</span> image_embedding</pre>
+                    </div>
+                </div>
+                
+                <div id="projection" class="tab-content">
+                    <div class="code-block">
+                        <div class="code-header">
+                            <span class="code-lang">Projection to Text Space</span>
+                        </div>
+                        <pre><span class="keyword">class</span> <span class="function">IPAdapterProjection</span>:
+    <span class="keyword">def</span> <span class="function">project</span>(self, image_embeds):
+        <span class="comment"># 이미지 임베딩을 텍스트 공간으로 투영</span>
+        <span class="comment"># 여러 토큰으로 확장하여 풍부한 표현</span>
+        
+        projected = self.linear(image_embeds)
+        <span class="comment"># [batch, 768] -> [batch, num_tokens * 768]</span>
+        
+        tokens = projected.reshape(batch, <span class="number">4</span>, <span class="number">768</span>)
+        <span class="comment"># 4개의 이미지 토큰 생성</span>
+        
+        <span class="keyword">return</span> tokens</pre>
+                    </div>
+                </div>
+                
+                <div id="attention" class="tab-content">
+                    <div class="code-block">
+                        <div class="code-header">
+                            <span class="code-lang">Custom Attention Processor</span>
+                        </div>
+                        <pre><span class="keyword">class</span> <span class="function">IPAdapterAttention</span>:
+    <span class="keyword">def</span> <span class="function">forward</span>(self, hidden_states, text_embeds, image_embeds):
+        <span class="comment"># Query는 hidden states에서</span>
+        Q = self.to_q(hidden_states)
+        
+        <span class="comment"># Key, Value는 텍스트와 이미지 모두에서</span>
+        K_text = self.to_k(text_embeds)
+        V_text = self.to_v(text_embeds)
+        
+        K_image = self.to_k_ip(image_embeds)
+        V_image = self.to_v_ip(image_embeds)
+        
+        <span class="comment"># 두 attention 결과 결합</span>
+        attn_text = attention(Q, K_text, V_text)
+        attn_image = attention(Q, K_image, V_image)
+        
+        <span class="comment"># 가중 합산</span>
+        output = attn_text + scale * attn_image
+        
+        <span class="keyword">return</span> output</pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- IP-Adapter Demo -->
+        <div class="demo-container">
+            <h3 style="text-align: center; margin-bottom: 2rem;">IP-Adapter 스타일 전이 시연</h3>
+            
+            <div class="demo-controls">
+                <div class="control-group">
+                    <label class="control-label">스타일 강도</label>
+                    <input type="range" class="control-input" id="styleStrength" min="0" max="100" value="50">
+                    <span id="styleValue">0.5</span>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">토큰 수</label>
+                    <select class="control-input" id="numTokens">
+                        <option value="1">1 토큰</option>
+                        <option value="4" selected>4 토큰</option>
+                        <option value="8">8 토큰</option>
+                    </select>
+                </div>
+            </div>
+            
+            <button class="demo-btn" onclick="processIPAdapter()">스타일 전이 실행</button>
+            
+            <div class="canvas-grid">
+                <div class="canvas-container">
+                    <div class="canvas-label">참조 이미지</div>
+                    <canvas id="referenceCanvas"></canvas>
+                </div>
+                <div class="canvas-container">
+                    <div class="canvas-label">CLIP 임베딩 (시각화)</div>
+                    <canvas id="embeddingCanvas"></canvas>
+                </div>
+                <div class="canvas-container">
+                    <div class="canvas-label">스타일 적용 결과</div>
+                    <canvas id="styleCanvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Combined Demo Section -->
+    <section id="demo" class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem; font-size: 2.5rem;">
+            통합 데모: ControlNet + IP-Adapter
+        </h2>
+        
+        <div class="demo-container">
+            <h3 style="text-align: center; margin-bottom: 2rem;">🎨 완벽한 제어를 위한 결합</h3>
+            
+            <div class="demo-controls">
+                <div class="control-group">
+                    <label class="control-label">텍스트 프롬프트</label>
+                    <input type="text" class="control-input" id="promptInput" 
+                           placeholder="A beautiful landscape..." 
+                           value="A majestic mountain landscape at sunset">
+                </div>
+                <div class="control-group">
+                    <label class="control-label">ControlNet 모드</label>
+                    <select class="control-input" id="combinedControlMode">
+                        <option value="canny">Canny Edge</option>
+                        <option value="pose">Pose</option>
+                        <option value="depth">Depth</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">ControlNet 강도</label>
+                    <input type="range" class="control-input" id="controlStrength" min="0" max="100" value="75">
+                    <span id="controlStrengthValue">0.75</span>
+                </div>
+                <div class="control-group">
+                    <label class="control-label">IP-Adapter 강도</label>
+                    <input type="range" class="control-input" id="adapterStrength" min="0" max="100" value="50">
+                    <span id="adapterStrengthValue">0.50</span>
+                </div>
+            </div>
+            
+            <button class="demo-btn" onclick="runCombinedDemo()">🚀 통합 생성 실행</button>
+            
+            <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 2rem; margin-top: 2rem;">
+                <div>
+                    <h4 style="color: var(--primary); margin-bottom: 1rem;">입력</h4>
+                    <div class="canvas-container">
+                        <div class="canvas-label">구조 제어 (ControlNet)</div>
+                        <canvas id="combinedControlCanvas"></canvas>
+                    </div>
+                    <div class="canvas-container" style="margin-top: 1rem;">
+                        <div class="canvas-label">스타일 참조 (IP-Adapter)</div>
+                        <canvas id="combinedStyleCanvas"></canvas>
+                    </div>
+                </div>
+                <div>
+                    <h4 style="color: var(--accent); margin-bottom: 1rem;">출력</h4>
+                    <div class="canvas-container">
+                        <div class="canvas-label">최종 생성 결과</div>
+                        <canvas id="finalResultCanvas" style="height: 420px;"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+    
+    <!-- Comparison Section -->
+    <section id="comparison" class="container">
+        <h2 style="text-align: center; margin-bottom: 3rem; font-size: 2.5rem;">
+            기술 비교 분석
+        </h2>
+        
+        <table class="comparison-table">
+            <thead>
+                <tr>
+                    <th>특징</th>
+                    <th>ControlNet</th>
+                    <th>IP-Adapter</th>
+                    <th>결합 사용</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>제어 대상</strong></td>
+                    <td>구조, 포즈, 윤곽</td>
+                    <td>스타일, 색상, 텍스처</td>
+                    <td>구조 + 스타일</td>
+                </tr>
+                <tr>
+                    <td><strong>입력 형태</strong></td>
+                    <td>전처리된 조건 맵</td>
+                    <td>참조 이미지</td>
+                    <td>조건 맵 + 참조 이미지</td>
+                </tr>
+                <tr>
+                    <td><strong>처리 방식</strong></td>
+                    <td>U-Net 인코더 복제</td>
+                    <td>Cross-Attention 수정</td>
+                    <td>병렬 처리</td>
+                </tr>
+                <tr>
+                    <td><strong>학습 방법</strong></td>
+                    <td>Zero Convolution</td>
+                    <td>Adapter 학습</td>
+                    <td>독립적 학습</td>
+                </tr>
+                <tr>
+                    <td><strong>메모리 사용</strong></td>
+                    <td>높음 (인코더 복제)</td>
+                    <td>낮음 (어댑터만)</td>
+                    <td>높음</td>
+                </tr>
+                <tr>
+                    <td><strong>제어 정밀도</strong></td>
+                    <td>매우 높음</td>
+                    <td>중간</td>
+                    <td>매우 높음</td>
+                </tr>
+                <tr>
+                    <td><strong>유연성</strong></td>
+                    <td>다양한 조건 지원</td>
+                    <td>스타일 전이 특화</td>
+                    <td>최대 유연성</td>
+                </tr>
+            </tbody>
+        </table>
+        
+        <div class="alert alert-info" style="margin-top: 2rem;">
+            <span style="font-size: 1.5rem;">💡</span>
+            <div>
+                <strong>최적 사용 시나리오:</strong><br>
+                • <strong>ControlNet</strong>: 정확한 포즈나 구도를 유지해야 할 때<br>
+                • <strong>IP-Adapter</strong>: 특정 아트 스타일을 적용하고 싶을 때<br>
+                • <strong>결합 사용</strong>: 캐릭터 일관성 + 스타일 변경이 필요할 때
+            </div>
+        </div>
+    </section>
+    
+    <script>
+        // Particle Background
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 50; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = Math.random() * 100 + '%';
+                particle.style.animationDelay = Math.random() * 20 + 's';
+                particle.style.animationDuration = (20 + Math.random() * 10) + 's';
+                container.appendChild(particle);
+            }
+        }
+        
+        // Tab functionality
+        function showTab(tabName, button) {
+            const tabs = button.parentElement.parentElement.querySelectorAll('.tab-content');
+            const buttons = button.parentElement.querySelectorAll('.tab-btn');
+            
+            tabs.forEach(tab => tab.classList.remove('active'));
+            buttons.forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(tabName).classList.add('active');
+            button.classList.add('active');
+        }
+        
+        // Copy code
+        function copyCode(button) {
+            const code = button.parentElement.nextElementSibling.textContent;
+            navigator.clipboard.writeText(code);
+            button.textContent = '✅ 복사됨!';
+            setTimeout(() => button.textContent = '📋 복사', 2000);
+        }
+        
+        // Initialize canvases
+        function initCanvases() {
+            const canvases = document.querySelectorAll('canvas');
+            canvases.forEach(canvas => {
+                const ctx = canvas.getContext('2d');
+                canvas.width = 200;
+                canvas.height = 200;
+                
+                // Draw placeholder
+                ctx.fillStyle = '#1a1a2e';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.fillStyle = '#4a5568';
+                ctx.font = '14px Inter';
+                ctx.textAlign = 'center';
+                ctx.fillText('대기중...', 100, 100);
+            });
+        }
+        
+        // Process Control demo
+        function processControl() {
+            const type = document.getElementById('controlType').value;
+            const originalCanvas = document.getElementById('originalCanvas');
+            const controlCanvas = document.getElementById('controlCanvas');
+            const resultCanvas = document.getElementById('resultCanvas');
+            
+            const ctxOrig = originalCanvas.getContext('2d');
+            const ctxControl = controlCanvas.getContext('2d');
+            const ctxResult = resultCanvas.getContext('2d');
+            
+            // Draw sample original image
+            const gradient = ctxOrig.createLinearGradient(0, 0, 200, 200);
+            gradient.addColorStop(0, '#667eea');
+            gradient.addColorStop(1, '#764ba2');
+            ctxOrig.fillStyle = gradient;
+            ctxOrig.fillRect(0, 0, 200, 200);
+            
+            // Draw a simple shape
+            ctxOrig.fillStyle = '#ffffff';
+            ctxOrig.beginPath();
+            ctxOrig.arc(100, 100, 50, 0, Math.PI * 2);
+            ctxOrig.fill();
+            
+            // Process based on control type
+            ctxControl.clearRect(0, 0, 200, 200);
+            
+            switch(type) {
+                case 'canny':
+                    // Simulate edge detection
+                    ctxControl.fillStyle = '#000000';
+                    ctxControl.fillRect(0, 0, 200, 200);
+                    ctxControl.strokeStyle = '#ffffff';
+                    ctxControl.lineWidth = 2;
+                    ctxControl.beginPath();
+                    ctxControl.arc(100, 100, 50, 0, Math.PI * 2);
+                    ctxControl.stroke();
+                    break;
+                    
+                case 'pose':
+                    // Simulate pose skeleton
+                    ctxControl.fillStyle = '#000000';
+                    ctxControl.fillRect(0, 0, 200, 200);
+                    // Draw skeleton
+                    ctxControl.strokeStyle = '#00ff00';
+                    ctxControl.lineWidth = 3;
+                    ctxControl.beginPath();
+                    ctxControl.moveTo(100, 50);
+                    ctxControl.lineTo(100, 150);
+                    ctxControl.moveTo(50, 100);
+                    ctxControl.lineTo(150, 100);
+                    ctxControl.stroke();
+                    // Draw joints
+                    ctxControl.fillStyle = '#ff0000';
+                    [
+                        [100, 50], [100, 100], [100, 150],
+                        [50, 100], [150, 100]
+                    ].forEach(([x, y]) => {
+                        ctxControl.beginPath();
+                        ctxControl.arc(x, y, 5, 0, Math.PI * 2);
+                        ctxControl.fill();
+                    });
+                    break;
+                    
+                case 'depth':
+                    // Simulate depth map
+                    for (let y = 0; y < 200; y++) {
+                        const depth = Math.floor(255 * (y / 200));
+                        ctxControl.fillStyle = `rgb(${depth}, ${depth}, ${depth})`;
+                        ctxControl.fillRect(0, y, 200, 1);
+                    }
+                    break;
+                    
+                case 'normal':
+                    // Simulate normal map
+                    ctxControl.fillStyle = '#8080ff';
+                    ctxControl.fillRect(0, 0, 200, 200);
+                    const normalGradient = ctxControl.createRadialGradient(100, 100, 0, 100, 100, 50);
+                    normalGradient.addColorStop(0, '#ffff80');
+                    normalGradient.addColorStop(1, '#8080ff');
+                    ctxControl.fillStyle = normalGradient;
+                    ctxControl.beginPath();
+                    ctxControl.arc(100, 100, 50, 0, Math.PI * 2);
+                    ctxControl.fill();
+                    break;
+                    
+                case 'scribble':
+                    // Simulate scribble
+                    ctxControl.fillStyle = '#ffffff';
+                    ctxControl.fillRect(0, 0, 200, 200);
+                    ctxControl.strokeStyle = '#000000';
+                    ctxControl.lineWidth = 3;
+                    ctxControl.setLineDash([5, 5]);
+                    ctxControl.beginPath();
+                    ctxControl.arc(100, 100, 50, 0, Math.PI * 2);
+                    ctxControl.stroke();
+                    ctxControl.setLineDash([]);
+                    break;
+            }
+            
+            // Simulate result
+            const resultGradient = ctxResult.createLinearGradient(0, 0, 200, 200);
+            resultGradient.addColorStop(0, '#06b6d4');
+            resultGradient.addColorStop(1, '#3b82f6');
+            ctxResult.fillStyle = resultGradient;
+            ctxResult.fillRect(0, 0, 200, 200);
+            
+            // Add controlled shape
+            ctxResult.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctxResult.beginPath();
+            ctxResult.arc(100, 100, 50, 0, Math.PI * 2);
+            ctxResult.fill();
+            
+            // Animate process steps
+            const steps = ['step1', 'step2', 'step3', 'step4', 'step5'];
+            steps.forEach((step, index) => {
+                setTimeout(() => {
+                    document.getElementById(step).classList.add('active');
+                    if (index > 0) {
+                        document.getElementById(steps[index - 1]).classList.remove('active');
+                    }
+                    if (index === steps.length - 1) {
+                        setTimeout(() => {
+                            document.getElementById(step).classList.remove('active');
+                        }, 1000);
+                    }
+                }, index * 500);
+            });
+        }
+        
+        // Process IP-Adapter demo
+        function processIPAdapter() {
+            const referenceCanvas = document.getElementById('referenceCanvas');
+            const embeddingCanvas = document.getElementById('embeddingCanvas');
+            const styleCanvas = document.getElementById('styleCanvas');
+            
+            const ctxRef = referenceCanvas.getContext('2d');
+            const ctxEmbed = embeddingCanvas.getContext('2d');
+            const ctxStyle = styleCanvas.getContext('2d');
+            
+            // Draw reference image
+            const gradient = ctxRef.createRadialGradient(100, 100, 0, 100, 100, 100);
+            gradient.addColorStop(0, '#fbbf24');
+            gradient.addColorStop(0.5, '#f59e0b');
+            gradient.addColorStop(1, '#d97706');
+            ctxRef.fillStyle = gradient;
+            ctxRef.fillRect(0, 0, 200, 200);
+            
+            // Add pattern
+            ctxRef.strokeStyle = '#92400e';
+            ctxRef.lineWidth = 2;
+            for (let i = 0; i < 10; i++) {
+                ctxRef.beginPath();
+                ctxRef.moveTo(i * 20, 0);
+                ctxRef.lineTo(i * 20, 200);
+                ctxRef.stroke();
+            }
+            
+            // Visualize embedding
+            const numTokens = parseInt(document.getElementById('numTokens').value);
+            ctxEmbed.fillStyle = '#0a0a0a';
+            ctxEmbed.fillRect(0, 0, 200, 200);
+            
+            // Draw embedding visualization
+            const tokenHeight = 180 / numTokens;
+            for (let i = 0; i < numTokens; i++) {
+                const hue = (i / numTokens) * 360;
+                ctxEmbed.fillStyle = `hsl(${hue}, 70%, 50%)`;
+                ctxEmbed.fillRect(10, 10 + i * tokenHeight, 180, tokenHeight - 5);
+                
+                // Add token label
+                ctxEmbed.fillStyle = '#ffffff';
+                ctxEmbed.font = '12px Inter';
+                ctxEmbed.fillText(`Token ${i + 1}`, 20, 30 + i * tokenHeight);
+            }
+            
+            // Apply style to result
+            const strength = document.getElementById('styleStrength').value / 100;
+            
+            // Create styled result
+            const styleGradient = ctxStyle.createLinearGradient(0, 0, 200, 200);
+            styleGradient.addColorStop(0, `rgba(251, 191, 36, ${strength})`);
+            styleGradient.addColorStop(1, `rgba(217, 119, 6, ${strength})`);
+            
+            // Base image
+            ctxStyle.fillStyle = '#1e40af';
+            ctxStyle.fillRect(0, 0, 200, 200);
+            
+            // Apply style overlay
+            ctxStyle.fillStyle = styleGradient;
+            ctxStyle.fillRect(0, 0, 200, 200);
+            
+            // Add content
+            ctxStyle.fillStyle = `rgba(255, 255, 255, ${0.5 + strength * 0.5})`;
+            ctxStyle.beginPath();
+            ctxStyle.arc(100, 100, 40, 0, Math.PI * 2);
+            ctxStyle.fill();
+            
+            // Add style patterns
+            if (strength > 0.3) {
+                ctxStyle.strokeStyle = `rgba(146, 64, 14, ${strength})`;
+                ctxStyle.lineWidth = 1;
+                for (let i = 0; i < 10; i++) {
+                    ctxStyle.beginPath();
+                    ctxStyle.moveTo(i * 20, 0);
+                    ctxStyle.lineTo(i * 20, 200);
+                    ctxStyle.stroke();
+                }
+            }
+        }
+        
+        // Combined demo
+        function runCombinedDemo() {
+            const controlCanvas = document.getElementById('combinedControlCanvas');
+            const styleCanvas = document.getElementById('combinedStyleCanvas');
+            const resultCanvas = document.getElementById('finalResultCanvas');
+            
+            const ctxControl = controlCanvas.getContext('2d');
+            const ctxStyle = styleCanvas.getContext('2d');
+            const ctxResult = resultCanvas.getContext('2d');
+            
+            // Draw control input
+            ctxControl.fillStyle = '#000000';
+            ctxControl.fillRect(0, 0, 200, 200);
+            ctxControl.strokeStyle = '#ffffff';
+            ctxControl.lineWidth = 2;
+            
+            // Mountain outline
+            ctxControl.beginPath();
+            ctxControl.moveTo(0, 150);
+            ctxControl.lineTo(50, 100);
+            ctxControl.lineTo(100, 120);
+            ctxControl.lineTo(150, 80);
+            ctxControl.lineTo(200, 130);
+            ctxControl.lineTo(200, 200);
+            ctxControl.lineTo(0, 200);
+            ctxControl.closePath();
+            ctxControl.stroke();
+            
+            // Draw style reference
+            const gradient = ctxStyle.createLinearGradient(0, 0, 200, 200);
+            gradient.addColorStop(0, '#ff6b6b');
+            gradient.addColorStop(0.5, '#feca57');
+            gradient.addColorStop(1, '#48dbfb');
+            ctxStyle.fillStyle = gradient;
+            ctxStyle.fillRect(0, 0, 200, 200);
+            
+            // Draw combined result
+            resultCanvas.width = 200;
+            resultCanvas.height = 420;
+            
+            const controlStrength = document.getElementById('controlStrength').value / 100;
+            const adapterStrength = document.getElementById('adapterStrength').value / 100;
+            
+            // Background with style
+            const bgGradient = ctxResult.createLinearGradient(0, 0, 200, 420);
+            bgGradient.addColorStop(0, `rgba(255, 107, 107, ${adapterStrength})`);
+            bgGradient.addColorStop(0.5, `rgba(254, 202, 87, ${adapterStrength})`);
+            bgGradient.addColorStop(1, `rgba(72, 219, 251, ${adapterStrength})`);
+            
+            ctxResult.fillStyle = '#0f172a';
+            ctxResult.fillRect(0, 0, 200, 420);
+            ctxResult.fillStyle = bgGradient;
+            ctxResult.fillRect(0, 0, 200, 420);
+            
+            // Mountains with control
+            ctxResult.fillStyle = `rgba(30, 41, 59, ${controlStrength})`;
+            ctxResult.beginPath();
+            ctxResult.moveTo(0, 300);
+            ctxResult.lineTo(50, 200);
+            ctxResult.lineTo(100, 240);
+            ctxResult.lineTo(150, 160);
+            ctxResult.lineTo(200, 260);
+            ctxResult.lineTo(200, 420);
+            ctxResult.lineTo(0, 420);
+            ctxResult.closePath();
+            ctxResult.fill();
+            
+            // Add details
+            ctxResult.fillStyle = 'rgba(255, 255, 255, 0.1)';
+            for (let i = 0; i < 20; i++) {
+                const x = Math.random() * 200;
+                const y = Math.random() * 420;
+                const size = Math.random() * 3;
+                ctxResult.beginPath();
+                ctxResult.arc(x, y, size, 0, Math.PI * 2);
+                ctxResult.fill();
+            }
+            
+            // Add text
+            ctxResult.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            ctxResult.font = '14px Inter';
+            ctxResult.textAlign = 'center';
+            ctxResult.fillText('생성 완료!', 100, 210);
+        }
+        
+        // Update slider values
+        document.getElementById('threshold').addEventListener('input', function(e) {
+            document.getElementById('thresholdValue').textContent = e.target.value;
+        });
+        
+        document.getElementById('styleStrength').addEventListener('input', function(e) {
+            document.getElementById('styleValue').textContent = (e.target.value / 100).toFixed(2);
+        });
+        
+        document.getElementById('controlStrength').addEventListener('input', function(e) {
+            document.getElementById('controlStrengthValue').textContent = (e.target.value / 100).toFixed(2);
+        });
+        
+        document.getElementById('adapterStrength').addEventListener('input', function(e) {
+            document.getElementById('adapterStrengthValue').textContent = (e.target.value / 100).toFixed(2);
+        });
+        
+        // Initialize
+        window.addEventListener('load', () => {
+            createParticles();
+            initCanvases();
+            
+            // Auto-run first demo
+            setTimeout(() => {
+                processControl();
+            }, 1000);
+        });
+        
+        // Smooth scroll
+        document.querySelectorAll('.nav-links a').forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                const target = document.querySelector(link.getAttribute('href'));
+                target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        });
+    </script>
+</body>
+</html>
